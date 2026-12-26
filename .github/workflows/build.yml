@@ -23,14 +23,15 @@ jobs:
       - name: Build PKG
         run: |
           cp -r "$OO_PS4_TOOLCHAIN/samples/SDL2" "$RUNNER_TEMP/app"
-          SRC=$(dirname "$(find "$RUNNER_TEMP/app" -name '*.c' -o -name '*.cpp' | head -n 1)")
-          rm -f "$SRC"/*.c "$SRC"/*.cpp "$SRC"/*.h
-          cp main.c game.c game.h "$SRC"/
+          # The Makefile reads sources from a subfolder named like the project ("app")
+          rm -rf "$RUNNER_TEMP/app/SDL2"
+          mkdir -p "$RUNNER_TEMP/app/app"
+          cp main.c game.c game.h "$RUNNER_TEMP/app/app/"
           cd "$RUNNER_TEMP/app"
           sed -i -E 's/^(LIBS[[:space:]]*:?=)/\1 -lScePad -lSceUserService/' Makefile
           sed -i -E 's/^(TITLE[[:space:]]*:?=).*/\1 Harbor Run/' Makefile
           cat Makefile
-          make
+          make COMMONDIR=no-common
       - name: Save PKG
         uses: actions/upload-artifact@v4
         with:
