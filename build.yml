@@ -1,0 +1,39 @@
+name: Build Harbor Run PKG
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      DOTNET_ROLL_FORWARD: Major
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install compiler
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+      - name: Download OpenOrbis
+        run: |
+          curl -fL -o tc.tar.gz https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz
+          mkdir "$RUNNER_TEMP/tc"
+          tar -xzf tc.tar.gz -C "$RUNNER_TEMP/tc"
+          TC=$(dirname "$(find "$RUNNER_TEMP/tc" -type d -name samples | head -n 1)")
+          chmod +x "$TC"/bin/linux/*
+          echo "OO_PS4_TOOLCHAIN=$TC" >> "$GITHUB_ENV"
+      - name: Build PKG
+        run: |
+          cp -r "$OO_PS4_TOOLCHAIN/samples/SDL2" "$RUNNER_TEMP/app"
+          SRC=$(dirname "$(find "$RUNNER_TEMP/app" -name '*.c' -o -name '*.cpp' | head -n 1)")
+          rm -f "$SRC"/*.c "$SRC"/*.cpp "$SRC"/*.h
+          cp main.c game.c game.h "$SRC"/
+          cd "$RUNNER_TEMP/app"
+          sed -i -E 's/^(LIBS[[:space:]]*:?=)/\1 -lScePad -lSceUserService/' Makefile
+          sed -i -E 's/^(TITLE[[:space:]]*:?=).*/\1 Harbor Run/' Makefile
+          cat Makefile
+          make
+      - name: Save PKG
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbor-run-pkg
+          path: ${{ runner.temp }}/app/**/*.pkg
+          if-no-files-found: error
